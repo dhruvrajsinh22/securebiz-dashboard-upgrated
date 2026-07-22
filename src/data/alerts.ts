@@ -1,0 +1,68 @@
+import type { Notification } from '@/types/common';
+
+export const mockNotifications: Notification[] = [
+  {
+    id: 'notif-001',
+    title: 'Critical Vulnerability Detected',
+    message: 'SQL Injection vulnerability found in your login endpoint. Immediate action required.',
+    type: 'critical',
+    read: false,
+    createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-002',
+    title: 'DDoS Attack Mitigated',
+    message: 'DDoS attack targeting example.com has been successfully mitigated.',
+    type: 'success',
+    read: false,
+    createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-003',
+    title: 'SSL Certificate Expiring Soon',
+    message: 'SSL certificate for example.com expires in 22 days. Please renew before expiration.',
+    type: 'warning',
+    read: false,
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-004',
+    title: 'Brute Force Attack Detected',
+    message: '1,247 failed login attempts from IP 91.108.4.221. IP has been blocked.',
+    type: 'warning',
+    read: true,
+    createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-005',
+    title: 'Security Scan Completed',
+    message: 'Website scan for example.com completed. Security score: 62/100.',
+    type: 'info',
+    read: true,
+    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-006',
+    title: 'New Vulnerability in PHP 7.4',
+    message: 'Critical CVE published affecting PHP 7.4. Update to PHP 8.2 recommended.',
+    type: 'critical',
+    read: true,
+    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-007',
+    title: 'Malware Quarantined',
+    message: 'Trojan detected and quarantined on DESKTOP-MKT-01. No data loss occurred.',
+    type: 'warning',
+    read: true,
+    createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'notif-008',
+    title: 'Monthly Report Ready',
+    message: 'Your December security report is ready for download.',
+    type: 'info',
+    read: true,
+    createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+];

@@ -1,0 +1,109 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String   @id @default(uuid())
+  name             String
+  email            String   @unique
+  password         String   // Standard demo passwords (e.g. demo1234)
+  role             String   // "admin" | "analyst" | "viewer"
+  avatar           String?
+  company          String?
+  plan             String   // "starter" | "professional" | "enterprise"
+  createdAt        DateTime @default(now())
+  lastLogin        DateTime?
+  twoFactorEnabled Boolean  @default(false)
+  status           String   @default("active") // "active" | "inactive" | "suspended"
+  sessions         Session[]
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  device     String
+  browser    String
+  location   String
+  ip         String
+  lastActive DateTime @default(now())
+  isCurrent  Boolean  @default(false)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Vulnerability {
+  id             String   @id @default(uuid())
+  title          String
+  description    String
+  severity       String   // 'critical' | 'high' | 'medium' | 'low' | 'info'
+  status         String   // 'open' | 'in_progress' | 'resolved' | 'false_positive' | 'accepted'
+  cveId          String?
+  cvssScore      Float?
+  affectedAsset  String
+  discoveredAt   DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  resolvedAt     DateTime?
+  category       String
+  tags           String   // Comma-separated list
+  recommendation String
+  references     String   // Comma-separated list
+  assignee       String?
+  effort         String   // 'low' | 'medium' | 'high'
+  impact         String
+}
+
+model Threat {
+  id            String   @id @default(uuid())
+  title         String
+  description   String
+  category      String
+  severity      String
+  status        String
+  sourceIp      String?
+  sourceCountry String?
+  targetAsset   String
+  detectedAt    DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  attackType    String
+  confidence    Int
+  iocCount      Int
+}
+
+model ScanResult {
+  id                 String   @id @default(uuid())
+  url                String
+  scanDate           DateTime @default(now())
+  duration           Int
+  overallScore       Int
+  riskScore          Int
+  dnsSecEnabled      Boolean
+  httpsEnabled       Boolean
+  hasRobotsTxt       Boolean
+  hasSecurityTxt     Boolean
+  mixedContent       Boolean
+  weakPasswordPolicy Boolean
+  directoryListing   Boolean
+  serverInfo         String?
+  aiSummary          String
+  ssl                String   // Serialized JSON SslCertificate
+  securityHeaders    String   // Serialized JSON SecurityHeader[]
+  openPorts          String   // Serialized JSON Port[]
+  technologies       String   // Serialized JSON Technology[]
+  cookieAnalysis     String   // Serialized JSON CookieAnalysis
+  outdatedLibraries  String   // Serialized JSON string array
+  adminPagesExposed  String   // Serialized JSON string array
+  recommendations    String   // Serialized JSON ScanRecommendation[]
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String   // 'critical' | 'warning' | 'info' | 'success'
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
