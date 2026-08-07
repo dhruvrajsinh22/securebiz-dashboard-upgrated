@@ -70,6 +70,9 @@ export interface ScanResult {
   serverInfo?: string;
   aiSummary: string;
   riskScore: number;
+  scanResultStatus?: 'completed' | 'invalid_domain' | 'unreachable';
+  errorMessage?: string;
+  subdomains?: string[];
   recommendations: ScanRecommendation[];
 }
 

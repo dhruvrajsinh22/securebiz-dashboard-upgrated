@@ -96,6 +96,7 @@ model ScanResult {
   cookieAnalysis     String   // Serialized JSON CookieAnalysis
   outdatedLibraries  String   // Serialized JSON string array
   adminPagesExposed  String   // Serialized JSON string array
+  subdomains         String?  // Serialized JSON string array
   recommendations    String   // Serialized JSON ScanRecommendation[]
 }
 

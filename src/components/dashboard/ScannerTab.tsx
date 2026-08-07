@@ -19,9 +19,12 @@ import {
   Terminal,
   Play,
   Check,
+  Download,
+  FileText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { exportScanReportPDF } from '@/lib/pdfExport';
 
 export default function ScannerTab() {
   const [url, setUrl] = useState('https://example.com');
@@ -30,7 +33,7 @@ export default function ScannerTab() {
   const [scanStepText, setScanStepText] = useState('');
   const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'summary' | 'ssl' | 'headers' | 'ports' | 'tech'>('summary');
+  const [activeSubTab, setActiveSubTab] = useState<'summary' | 'ssl' | 'headers' | 'ports' | 'tech' | 'subdomains'>('summary');
   
   const consoleEndRef = useRef<HTMLDivElement>(null);
 
@@ -64,49 +67,73 @@ export default function ScannerTab() {
       .catch(() => {});
   }, []);
 
-  const handleStartScan = () => {
+  const handleStartScan = async () => {
     if (!url) {
       toast.error('Please enter a target URL.');
       return;
     }
     
     setScanState('scanning');
-    setScanProgress(0);
-    setConsoleLogs(['[SYSTEM] Initializing audit terminal...']);
-    
-    let currentStep = 0;
-    
-    const interval = setInterval(async () => {
-      if (currentStep < scanSteps.length) {
-        const step = scanSteps[currentStep];
-        setScanStepText(step.text);
-        setScanProgress(step.pct);
-        setConsoleLogs((prev) => [...prev, `[AUDIT] ${step.log}`]);
-        currentStep++;
-      } else {
-        clearInterval(interval);
-        
-        try {
-          // Save scan result to database via backend API
-          const res = await fetch('/api/scan', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url }),
-          });
-          const data = await res.json();
-          if (data.success) {
-            setScanResult(data.data);
-          }
-        } catch {
-          toast.error('Failed to save scan result.');
-        }
-        
+    setScanProgress(10);
+    setScanStepText('Resolving domain DNS & IP records...');
+    setConsoleLogs([
+      `[SYSTEM] Initializing passive audit module targeting ${url}...`,
+      '[DNS] Resolving IPv4 A-records, MX, DMARC (_dmarc), and SPF (v=spf1) records...',
+    ]);
+
+    try {
+      setScanProgress(30);
+      setScanStepText('Establishing HTTPS connection & inspecting TLS certificate chain...');
+      setConsoleLogs((prev) => [
+        ...prev,
+        '[TLS] Performing handshake on port 443 with SNI hostname header...',
+      ]);
+
+      const apiPromise = fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      }).then((r) => r.json());
+
+      // Simulate realistic step logs while backend performs network requests
+      await new Promise((res) => setTimeout(res, 800));
+      setScanProgress(55);
+      setScanStepText('Auditing HTTP Security Headers (HSTS, CSP, X-Frame, Cookies)...');
+      setConsoleLogs((prev) => [
+        ...prev,
+        '[HTTP] GET request sent. Inspecting response headers & set-cookie flags...',
+      ]);
+
+      await new Promise((res) => setTimeout(res, 800));
+      setScanProgress(80);
+      setScanStepText('Fingerprinting server stack & probing /robots.txt, /security.txt...');
+      setConsoleLogs((prev) => [
+        ...prev,
+        '[RECON] Checking server banner, X-Powered-By, and security disclosure files...',
+      ]);
+
+      const data = await apiPromise;
+      if (data.success && data.data) {
+        setScanProgress(100);
+        setScanStepText('Analysis finished successfully.');
+        setConsoleLogs((prev) => [
+          ...prev,
+          `[SUCCESS] Scan complete! Score: ${data.data.overallScore}/100. Findings: ${data.data.recommendations.length} items.`,
+          `[SYSTEM] Real passive audit data saved to database.`,
+        ]);
+        setScanResult(data.data);
         setScanState('completed');
-        toast.success('Security scan audit complete!', {
-          description: `Analysis finished for ${url}`,
+        toast.success('Passive security scan complete!', {
+          description: `Analysis finished for ${data.data.url}`,
         });
+      } else {
+        throw new Error(data.error || 'Failed to complete scan');
       }
-    }, 900);
+    } catch (err: any) {
+      setScanState('idle');
+      toast.error(err.message || 'Failed to complete scan.');
+      setConsoleLogs((prev) => [...prev, `[ERROR] Scan execution failed: ${err.message}`]);
+    }
   };
 
   const handleToggleResolve = async (recId: string) => {
@@ -158,11 +185,22 @@ export default function ScannerTab() {
   return (
     <div className="space-y-6 font-sans">
       {/* Title block */}
-      <div>
-        <h2 className="text-xl font-bold text-[#e6edf3]">Dynamic Perimeter Scanner</h2>
-        <p className="text-xs text-[#8b949e] mt-1">
-          Perform live connection port mapping, certificate audits, header inspections, and technology scans
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#e6edf3]">Dynamic Perimeter Scanner</h2>
+          <p className="text-xs text-[#8b949e] mt-1">
+            Perform live connection port mapping, certificate audits, header inspections, and technology scans
+          </p>
+        </div>
+        {scanState === 'completed' && scanResult && (!scanResult.scanResultStatus || scanResult.scanResultStatus === 'completed') && (
+          <Button
+            onClick={() => exportScanReportPDF(scanResult)}
+            variant="default"
+            className="flex items-center gap-2 bg-[#1f6feb] hover:bg-[#388bfd] text-white font-semibold text-xs h-9 px-4 cursor-pointer shadow-[0_0_12px_rgba(31,111,235,0.25)] shrink-0"
+          >
+            <Download className="h-4 w-4" /> Export PDF Report
+          </Button>
+        )}
       </div>
 
       {/* URL Input trigger */}
@@ -240,6 +278,41 @@ export default function ScannerTab() {
 
       {/* COMPLETED REPORT STATE */}
       {scanState === 'completed' && scanResult && (
+        (scanResult.scanResultStatus === 'invalid_domain' || scanResult.scanResultStatus === 'unreachable') ? (
+          <Card variant="cyber" className="border-red-500/40 bg-red-950/20 p-6">
+            <div className="flex items-start gap-4">
+              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 shrink-0">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <div className="space-y-3 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-[#e6edf3]">
+                    {scanResult.scanResultStatus === 'invalid_domain' ? 'Invalid Domain / Non-Existent Website' : 'Target Website Unreachable'}
+                  </h3>
+                  <span className="text-3xs uppercase font-extrabold tracking-wider bg-red-500/20 text-red-400 px-2.5 py-1 rounded border border-red-500/30">
+                    Scan Rejected (Score: 0)
+                  </span>
+                </div>
+                <p className="text-xs text-[#8b949e] leading-relaxed">
+                  {scanResult.errorMessage || 'Target web address could not be scanned because it does not exist or DNS resolution failed.'}
+                </p>
+                <div className="pt-2 flex gap-3 text-xs">
+                  <Button
+                    onClick={() => {
+                      setScanState('idle');
+                      setScanResult(null);
+                    }}
+                    variant="cyber"
+                    size="sm"
+                    className="cursor-pointer"
+                  >
+                    Re-enter Valid Domain
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        ) : (
         <div className="space-y-6">
           {/* Overview summary Row */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -319,6 +392,7 @@ export default function ScannerTab() {
                 { id: 'ssl', label: 'SSL/TLS Certificate' },
                 { id: 'ports', label: 'Port Audits' },
                 { id: 'tech', label: 'Technology Stack' },
+                { id: 'subdomains', label: `Subdomains (${scanResult.subdomains?.length || 0})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -503,6 +577,58 @@ export default function ScannerTab() {
                   </div>
                 </div>
               )}
+
+              {/* Subdomains Sub-Tab */}
+              {activeSubTab === 'subdomains' && (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center pb-2 border-b border-[#30363d]/45">
+                    <div>
+                      <h4 className="text-xs font-bold text-[#e6edf3] uppercase tracking-wider">
+                        Discovered Domain Attack Surface & Subdomains
+                      </h4>
+                      <p className="text-3xs text-[#8b949e] mt-0.5">
+                        Passively harvested via Certificate Transparency (CT) log analysis (`crt.sh`)
+                      </p>
+                    </div>
+                    <span className="text-2xs font-mono font-bold text-[#00d474] bg-[#00d474]/10 border border-[#00d474]/20 px-2 py-0.5 rounded">
+                      {scanResult.subdomains?.length || 0} Subdomains Found
+                    </span>
+                  </div>
+
+                  {(!scanResult.subdomains || scanResult.subdomains.length === 0) ? (
+                    <div className="text-center py-8 text-xs text-[#8b949e] bg-[#0d1117]/40 rounded-lg border border-[#30363d]/40">
+                      No public subdomains discovered in CT logs for this domain.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {scanResult.subdomains.map((subdomain, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between p-3 bg-[#0d1117]/60 border border-[#30363d]/70 rounded-lg hover:border-[#58a6ff]/40 transition-colors group"
+                        >
+                          <div className="min-w-0 flex-1 pr-2">
+                            <span className="font-mono text-xs font-medium text-[#e6edf3] truncate block">
+                              {subdomain}
+                            </span>
+                            <span className="text-[10px] text-[#8b949e] block mt-0.5">
+                              Active CT Log Entry
+                            </span>
+                          </div>
+                          <a
+                            href={`https://${subdomain}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1 text-[#8b949e] hover:text-[#58a6ff] transition-colors shrink-0"
+                            title={`Visit https://${subdomain}`}
+                          >
+                            <Globe className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -581,6 +707,7 @@ export default function ScannerTab() {
             </CardContent>
           </Card>
         </div>
+        )
       )}
     </div>
   );

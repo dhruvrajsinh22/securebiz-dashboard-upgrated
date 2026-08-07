@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { mockScanResult } from '@/data/scanResults';
 import { getAuthenticatedUserId, isAuthError } from '@/lib/auth';
+import { performPassiveScan } from '@/lib/passiveScanner';
 
 export async function GET() {
   const userIdOrError = await getAuthenticatedUserId();
@@ -36,6 +37,7 @@ export async function GET() {
           cookieAnalysis: JSON.stringify(mockScanResult.cookieAnalysis),
           outdatedLibraries: JSON.stringify(mockScanResult.outdatedLibraries),
           adminPagesExposed: JSON.stringify(mockScanResult.adminPagesExposed),
+          subdomains: JSON.stringify([]),
           recommendations: JSON.stringify(mockScanResult.recommendations),
         },
       });
@@ -52,6 +54,7 @@ export async function GET() {
         cookieAnalysis: JSON.parse(scan.cookieAnalysis),
         outdatedLibraries: JSON.parse(scan.outdatedLibraries),
         adminPagesExposed: JSON.parse(scan.adminPagesExposed),
+        subdomains: scan.subdomains ? JSON.parse(scan.subdomains) : [],
         recommendations: JSON.parse(scan.recommendations),
       },
     });
@@ -69,38 +72,41 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'URL is required.' }, { status: 400 });
     }
 
-    const randomDuration = Math.floor(Math.random() * 30) + 30;
-    const randomScore = Math.floor(Math.random() * 15) + 55;
-    
-    const baseRecommendations = mockScanResult.recommendations.map(r => ({
-      ...r,
-      resolved: false
-    }));
+    // Perform real passive security scan
+    const liveResult = await performPassiveScan(url);
+
+    if (liveResult.scanResultStatus === 'invalid_domain' || liveResult.scanResultStatus === 'unreachable') {
+      return NextResponse.json({
+        success: true,
+        data: liveResult,
+      });
+    }
 
     const newScan = await prisma.scanResult.create({
       data: {
-        url,
+        url: liveResult.url,
         scanDate: new Date(),
-        duration: randomDuration,
-        overallScore: randomScore,
-        riskScore: 100 - randomScore,
-        dnsSecEnabled: Math.random() > 0.5,
-        httpsEnabled: true,
-        hasRobotsTxt: true,
-        hasSecurityTxt: false,
-        mixedContent: false,
-        weakPasswordPolicy: true,
-        directoryListing: false,
-        serverInfo: 'Next.js API custom scan engine',
-        aiSummary: `Comprehensive audit conducted for ${url}. Identified several configuration improvements including missing security headers and exposed development ports.`,
-        ssl: JSON.stringify(mockScanResult.ssl),
-        securityHeaders: JSON.stringify(mockScanResult.securityHeaders),
-        openPorts: JSON.stringify(mockScanResult.openPorts),
-        technologies: JSON.stringify(mockScanResult.technologies),
-        cookieAnalysis: JSON.stringify(mockScanResult.cookieAnalysis),
-        outdatedLibraries: JSON.stringify(mockScanResult.outdatedLibraries),
-        adminPagesExposed: JSON.stringify(mockScanResult.adminPagesExposed),
-        recommendations: JSON.stringify(baseRecommendations),
+        duration: liveResult.duration,
+        overallScore: liveResult.overallScore,
+        riskScore: liveResult.riskScore,
+        dnsSecEnabled: liveResult.dnsSecEnabled,
+        httpsEnabled: liveResult.httpsEnabled,
+        hasRobotsTxt: liveResult.hasRobotsTxt,
+        hasSecurityTxt: liveResult.hasSecurityTxt,
+        mixedContent: liveResult.mixedContent,
+        weakPasswordPolicy: liveResult.weakPasswordPolicy,
+        directoryListing: liveResult.directoryListing,
+        serverInfo: liveResult.serverInfo || null,
+        aiSummary: liveResult.aiSummary,
+        ssl: JSON.stringify(liveResult.ssl),
+        securityHeaders: JSON.stringify(liveResult.securityHeaders),
+        openPorts: JSON.stringify(liveResult.openPorts),
+        technologies: JSON.stringify(liveResult.technologies),
+        cookieAnalysis: JSON.stringify(liveResult.cookieAnalysis),
+        outdatedLibraries: JSON.stringify(liveResult.outdatedLibraries),
+        adminPagesExposed: JSON.stringify(liveResult.adminPagesExposed),
+        subdomains: JSON.stringify(liveResult.subdomains || []),
+        recommendations: JSON.stringify(liveResult.recommendations),
       },
     });
 
@@ -115,6 +121,7 @@ export async function POST(request: Request) {
         cookieAnalysis: JSON.parse(newScan.cookieAnalysis),
         outdatedLibraries: JSON.parse(newScan.outdatedLibraries),
         adminPagesExposed: JSON.parse(newScan.adminPagesExposed),
+        subdomains: newScan.subdomains ? JSON.parse(newScan.subdomains) : [],
         recommendations: JSON.parse(newScan.recommendations),
       },
     });
@@ -122,3 +129,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
