@@ -41,6 +41,21 @@ export interface Technology {
   cveCount?: number;
 }
 
+export interface EmailSecurityInfo {
+  dmarcStatus: 'enforced' | 'monitoring_only' | 'missing' | 'unknown';
+  dmarcPolicy: 'reject' | 'quarantine' | 'none' | 'missing';
+  spfStatus: 'present' | 'missing';
+  spoofingRisk: 'low' | 'medium' | 'high' | 'critical';
+  details: string;
+}
+
+export interface SubresourceIntegrityInfo {
+  totalExternalScripts: number;
+  missingSriCount: number;
+  unprotectedScriptUrls: string[];
+  riskGrade: 'safe' | 'warning' | 'high_risk';
+}
+
 export interface ScanResult {
   id: string;
   url: string;
@@ -74,6 +89,8 @@ export interface ScanResult {
   errorMessage?: string;
   subdomains?: string[];
   recommendations: ScanRecommendation[];
+  emailSecurity?: EmailSecurityInfo;
+  subresourceIntegrity?: SubresourceIntegrityInfo;
 }
 
 export interface ScanRecommendation {
@@ -87,3 +104,4 @@ export interface ScanRecommendation {
   resolved: boolean;
   category: string;
 }
+

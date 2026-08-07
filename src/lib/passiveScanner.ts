@@ -584,6 +584,92 @@ export async function performPassiveScan(inputUrl: string): Promise<ScanResult> 
     }
   }
 
+  // Subresource Integrity (SRI) Passive Audit
+  const scriptRegex = /<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+  const externalScripts: string[] = [];
+  const unprotectedScriptUrls: string[] = [];
+  let scriptMatch: RegExpExecArray | null;
+
+  while ((scriptMatch = scriptRegex.exec(htmlBody)) !== null) {
+    const scriptTag = scriptMatch[0];
+    const scriptSrc = scriptMatch[1];
+    const isExternal =
+      (scriptSrc.startsWith('http://') || scriptSrc.startsWith('https://') || scriptSrc.startsWith('//')) &&
+      !scriptSrc.includes(hostname);
+
+    if (isExternal) {
+      externalScripts.push(scriptSrc);
+      if (!/integrity=["'][^"']+["']/i.test(scriptTag)) {
+        unprotectedScriptUrls.push(scriptSrc);
+      }
+    }
+  }
+
+  const missingSriCount = unprotectedScriptUrls.length;
+  const totalExternalScripts = externalScripts.length;
+  const sriRiskGrade = missingSriCount === 0 ? 'safe' : missingSriCount <= 2 ? 'warning' : 'high_risk';
+
+  if (missingSriCount > 0) {
+    baseScore -= 10;
+    recommendations.push({
+      id: 'rec-sri',
+      title: 'Implement Subresource Integrity (SRI) on External CDNs',
+      description: `Found ${missingSriCount} external JavaScript file(s) loaded from CDNs without cryptographic SRI cryptographic hash integrity tags. Add integrity="sha384-..." attributes.`,
+      priority: 'high',
+      estimatedImpact: 'Protects visitors against supply-chain attacks if third-party CDNs get compromised.',
+      difficulty: 'easy',
+      timeToFix: '15 mins',
+      resolved: false,
+      category: 'Supply Chain',
+    });
+  }
+
+  // DMARC & Email Security Assessment
+  let dmarcPolicy: 'reject' | 'quarantine' | 'none' | 'missing' = 'missing';
+  let dmarcStatus: 'enforced' | 'monitoring_only' | 'missing' | 'unknown' = 'missing';
+  let spoofingRisk: 'low' | 'medium' | 'high' | 'critical' = 'critical';
+
+  if (dmarcRecord) {
+    const lowerDmarc = dmarcRecord.toLowerCase();
+    if (lowerDmarc.includes('p=reject')) {
+      dmarcPolicy = 'reject';
+      dmarcStatus = 'enforced';
+      spoofingRisk = 'low';
+    } else if (lowerDmarc.includes('p=quarantine')) {
+      dmarcPolicy = 'quarantine';
+      dmarcStatus = 'enforced';
+      spoofingRisk = 'medium';
+    } else if (lowerDmarc.includes('p=none')) {
+      dmarcPolicy = 'none';
+      dmarcStatus = 'monitoring_only';
+      spoofingRisk = 'high';
+      baseScore -= 10;
+      recommendations.push({
+        id: 'rec-dmarc-policy',
+        title: 'Upgrade DMARC Policy from "none" to "quarantine" or "reject"',
+        description: `DMARC record exists but policy is set to p=none. Change policy to p=quarantine or p=reject to block unauthorized domain email spoofing.`,
+        priority: 'high',
+        estimatedImpact: 'Ensures unauthorized emails using your domain are blocked or sent to spam.',
+        difficulty: 'easy',
+        timeToFix: '10 mins',
+        resolved: false,
+        category: 'DNS & Email',
+      });
+    }
+  }
+
+  const emailSecurity = {
+    dmarcStatus,
+    dmarcPolicy,
+    spfStatus: spfRecord ? ('present' as const) : ('missing' as const),
+    spoofingRisk,
+    details: !isLocal
+      ? dmarcRecord
+        ? `DMARC policy "${dmarcPolicy.toUpperCase()}" with ${spfRecord ? 'valid' : 'missing'} SPF record.`
+        : 'No DMARC DNS record found. Domain email spoofing vulnerability detected.'
+      : 'Localhost scan (DNS email checks skipped).',
+  };
+
   const finalScore = Math.max(0, Math.min(100, baseScore));
   const durationInSeconds = Math.round((Date.now() - startTime) / 1000) || 1;
 
@@ -630,8 +716,16 @@ export async function performPassiveScan(inputUrl: string): Promise<ScanResult> 
     aiSummary,
     subdomains,
     recommendations,
+    emailSecurity,
+    subresourceIntegrity: {
+      totalExternalScripts,
+      missingSriCount,
+      unprotectedScriptUrls,
+      riskGrade: sriRiskGrade,
+    },
   };
 }
+
 
 function inspectTlsCertificate(hostname: string, port = 443, timeoutMs = 3000): Promise<SslCertificate> {
   return new Promise((resolve) => {
