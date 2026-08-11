@@ -10,6 +10,7 @@ import ThreatsTab from '@/components/dashboard/ThreatsTab';
 import ScannerTab from '@/components/dashboard/ScannerTab';
 import SettingsTab from '@/components/dashboard/SettingsTab';
 import NotificationCenter from '@/components/dashboard/NotificationCenter';
+import UserDropdown from '@/components/dashboard/UserDropdown';
 import { Search, Shield, LayoutDashboard, Layers, AlertTriangle, ScanLine, Settings, LogOut, Menu, X, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -226,13 +227,8 @@ export default function HomeRoot() {
             {/* Notifications */}
             <NotificationCenter />
 
-            {/* Avatar */}
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-[#1e2d45]">
-              <div className="w-7 h-7 rounded-full bg-[#1a2236] border border-[#1e2d45] flex items-center justify-center text-[10px] font-bold text-blue-400 uppercase">
-                {user?.name?.charAt(0) ?? 'U'}
-              </div>
-              <span className="text-xs text-[#64748b] max-w-[100px] truncate">{user?.name}</span>
-            </div>
+            {/* User Account Dropdown */}
+            <UserDropdown onNavigateToSettings={() => handleTabChange('settings')} />
           </div>
         </header>
 

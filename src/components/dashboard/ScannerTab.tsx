@@ -595,13 +595,13 @@ export default function ScannerTab() {
                     </span>
                   </div>
 
-                  {(!scanResult.subdomains || scanResult.subdomains.length === 0) ? (
+                  {(!Array.isArray(scanResult.subdomains) || scanResult.subdomains.length === 0) ? (
                     <div className="text-center py-8 text-xs text-[#8b949e] bg-[#0d1117]/40 rounded-lg border border-[#30363d]/40">
                       No public subdomains discovered in CT logs for this domain.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {scanResult.subdomains.map((subdomain, idx) => (
+                      {scanResult.subdomains.map((subdomain: string, idx: number) => (
                         <div
                           key={idx}
                           className="flex items-center justify-between p-3 bg-[#0d1117]/60 border border-[#30363d]/70 rounded-lg hover:border-[#58a6ff]/40 transition-colors group"
